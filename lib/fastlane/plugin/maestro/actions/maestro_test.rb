@@ -8,7 +8,13 @@ module Fastlane
     class MaestroTestAction < Action
       def self.run(params)
         params.load_configuration_file("Maestrofile")
-        FastlaneCore::PrintTable.print_values(config: params,
+        printable_params = params.values.dup
+        if printable_params[:env_vars].is_a?(Hash)
+          printable_params[:env_vars] = printable_params[:env_vars].each_with_object({}) do |(k, v), h|
+            h[k] = k.to_s.match?(Maestro::SENSITIVE_KEY_PATTERN) ? "********" : v
+          end
+        end
+        FastlaneCore::PrintTable.print_values(config: printable_params,
                                               title: "Summary for maestro #{Fastlane::Maestro::VERSION}")
         platform = (ENV['FASTLANE_PLATFORM_NAME'] ? ENV['FASTLANE_PLATFORM_NAME'].to_s : '')
         if platform == 'ios'

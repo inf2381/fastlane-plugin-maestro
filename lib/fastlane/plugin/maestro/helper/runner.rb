@@ -3,6 +3,8 @@ require 'fastlane_core/print_table'
 HighLine.track_eof = false
 module Fastlane
   module Maestro
+    SENSITIVE_KEY_PATTERN = /password|secret|token|key|credential|auth|passwd/i.freeze
+
     class Runner
 
       def self.run(options)
@@ -53,16 +55,15 @@ module Fastlane
 
         unless options[:env_vars].nil? || options[:env_vars].empty?
           options[:env_vars].each do |key, value|
-            command.push("-e", "#{key}=\"#{value}\"")
+            command.push("-e", "#{key}=#{value}")
           end
         end
 
         command.push("#{options[:tests]}")
-        command_string = command.join(" ")
-        UI.message("Running command: #{command_string}")
+        UI.message("Running command: #{redacted_command(command)}")
         Dir.chdir(ENV["PWD"]) do
           # TODO: set exception based on parameter `failRun`
-          system(command_string, out: $stdout, err: :out, exception: true)
+          system(*command, out: $stdout, err: :out, exception: true)
         end
       end
 
@@ -93,11 +94,10 @@ module Fastlane
         end
 
         command.push("#{options[:tests]}")
-        command_string = command.join(" ")
-        UI.message("Running command: #{command_string}")
+        UI.message("Running command: #{redacted_command(command)}")
         Dir.chdir(ENV["PWD"]) do
           # TODO: set exception based on parameter `failRun`
-          system(command_string, out: $stdout, err: :out, exception: true)
+          system(*command, out: $stdout, err: :out, exception: true)
         end
       end
 
@@ -122,6 +122,23 @@ module Fastlane
       def self.command?(name)
         `which #{name}`
         $?.success?
+      end
+
+      def self.redacted_command(command)
+        result = []
+        i = 0
+        while i < command.length
+          if command[i] == "-e" && i + 1 < command.length
+            key, = command[i + 1].split("=", 2)
+            redacted = SENSITIVE_KEY_PATTERN.match?(key.to_s) ? "#{key}=********" : command[i + 1]
+            result.push("-e", redacted)
+            i += 2
+          else
+            result.push(command[i])
+            i += 1
+          end
+        end
+        result.join(" ")
       end
     end
   end
